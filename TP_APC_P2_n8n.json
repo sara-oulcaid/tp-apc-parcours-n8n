@@ -1,0 +1,891 @@
+{
+  "name": "TP APC - Parcours P2 Entretien préventif",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p2-01",
+      "name": "Lancer le test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Les 5 machines de l'énoncé (section 3). Compteurs du 1er mars, sauf P3 : seuil atteint le 2 mars.\nreturn [\n  { client: 'C1', machine: 'CP75', connectee: true, intervalle_h: 6000, compteur_h: 0 },\n  { client: 'C2', machine: 'Pompe P1', connectee: false, intervalle_h: 4000, compteur_h: null },\n  { client: 'C2', machine: 'Pompe P2', connectee: false, intervalle_h: 4000, compteur_h: null },\n  { client: 'C2', machine: 'Pompe P3', connectee: true, intervalle_h: 4000, compteur_h: 3200, groupe: 'parcours', jour_entree: 2, compteur_J7_h: 3840, jour_sortie: 8 },\n  { client: 'C3', machine: 'CP40', connectee: true, intervalle_h: 6000, compteur_h: 3100 },\n].map(m => ({ json: { ...m, intervention_prevue: false, test: true, messages: [] } }));"
+      },
+      "id": "p2-02",
+      "name": "Machines à tester",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Critères",
+              "leftValue": "={{ $json.connectee && !$json.intervention_prevue && $json.compteur_h / $json.intervalle_h >= 0.8 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p2-03",
+      "name": "Critères d’entrée ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        416,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "N’entre pa",
+              "name": "fin",
+              "value": "={{ !$json.connectee ? 'n’entre pas : machine non connectée' : $json.intervention_prevue ? 'n’entre pas : intervention déjà prévue' : 'n’entre pas : compteur à ' + Math.round(100 * $json.compteur_h / $json.intervalle_h) + ' %, sous 80 %' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-04",
+      "name": "N’entre pas dans P2",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Le groupe est déjà connu dans le TP. Sinon : 10 % des machines au hasard.\nif (!$json.groupe) $json.groupe = Math.random() < 0.10 ? 'témoin' : 'parcours';\nreturn $input.item;"
+      },
+      "id": "p2-05",
+      "name": "Tirage au sort (10 %)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Groupe t",
+              "leftValue": "={{ $json.groupe === 'témoin' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p2-06",
+      "name": "Groupe témoin ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Email J0 (",
+              "name": "messages",
+              "value": "={{ [...$json.messages, { jour: 'J0', canal: 'Email', type: 'service', texte: 'Votre machine atteint 80 % de son intervalle' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-07",
+      "name": "Email J0 (service)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.test ? 1 : 3 }}",
+        "unit": "={{ $json.test ? 'seconds' : 'days' }}"
+      },
+      "id": "p2-08",
+      "name": "Attendre 3 jours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        300
+      ],
+      "webhookId": "p2-wait-7"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Commande",
+              "leftValue": "={{ $json.jour_sortie !== null && $json.jour_sortie <= 3 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p2-09",
+      "name": "Commande ou intervention ? (J+3)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1456,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Sortie ava",
+              "name": "fin",
+              "value": "sortie : objectif atteint avant J+3",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-10",
+      "name": "Sortie avant J+3",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1664,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Email J+3 ",
+              "name": "messages",
+              "value": "={{ [...$json.messages, { jour: 'J+3', canal: 'Email', type: 'marketing', texte: 'Kit d’entretien à −10 % ce mois-ci' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-11",
+      "name": "Email J+3 (marketing)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1664,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.test ? 1 : 4 }}",
+        "unit": "={{ $json.test ? 'seconds' : 'days' }}"
+      },
+      "id": "p2-12",
+      "name": "Attendre jusqu’à J+7",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1872,
+        300
+      ],
+      "webhookId": "p2-wait-11"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Commande",
+              "leftValue": "={{ $json.jour_sortie !== null && $json.jour_sortie <= 7 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p2-13",
+      "name": "Commande ou intervention ? (J+7)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Sortie ava",
+              "name": "fin",
+              "value": "sortie : objectif atteint avant J+7",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-14",
+      "name": "Sortie avant J+7",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2288,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Compteur",
+              "leftValue": "={{ $json.compteur_J7_h / $json.intervalle_h >= 0.95 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p2-15",
+      "name": "Compteur à 95 % ou plus ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2288,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "SMS J+7 + ",
+              "name": "messages",
+              "value": "={{ [...$json.messages, { jour: 'J+7', canal: 'SMS + tâche technicien', type: 'service', texte: 'Entretien urgent, votre technicien vous appelle' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-16",
+      "name": "SMS J+7 + technicien (service)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2496,
+        210
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Appel J+7 ",
+              "name": "messages",
+              "value": "={{ [...$json.messages, { jour: 'J+7', canal: 'Appel du commercial', type: 'marketing', texte: 'Le commercial appelle le client' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-17",
+      "name": "Appel J+7 (marketing)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2496,
+        410
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "p2-18",
+      "name": "Fin à J+14",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2704,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Email J0 (",
+              "name": "messages",
+              "value": "={{ [...$json.messages, { jour: 'J0', canal: 'Email', type: 'service', texte: 'Votre machine atteint 80 % de son intervalle' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-19",
+      "name": "Email J0 (service), témoin",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.test ? 1 : 7 }}",
+        "unit": "={{ $json.test ? 'seconds' : 'days' }}"
+      },
+      "id": "p2-20",
+      "name": "Attendre jusqu’à J+7, témoin",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        760
+      ],
+      "webhookId": "p2-wait-19"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Compteur",
+              "leftValue": "={{ $json.compteur_J7_h / $json.intervalle_h >= 0.95 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p2-21",
+      "name": "Compteur à 95 % ou plus ? (témoin)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1456,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "SMS J+7 + ",
+              "name": "messages",
+              "value": "={{ [...$json.messages, { jour: 'J+7', canal: 'SMS + tâche technicien', type: 'service', texte: 'Entretien urgent, votre technicien vous appelle' }] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "p2-22",
+      "name": "SMS J+7 + technicien (service), témoin",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1664,
+        670
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "p2-23",
+      "name": "Aucun message marketing",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        870
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "p2-24",
+      "name": "Fin à J+14, témoin",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1872,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "id": "p2-25",
+      "name": "Réunir les résultats",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2912,
+        430
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ordre = $('Machines à tester').all().map(i => i.json.machine);\nconst date = (m, j) => `${m.jour_entree + Number(j.replace(/\\D/g, ''))} mars`;\nreturn $input.all().sort((a, b) => ordre.indexOf(a.json.machine) - ordre.indexOf(b.json.machine)).map(({ json: m }) => ({ json: {\n  client: m.client,\n  machine: m.machine,\n  messages: m.messages.map(x => `${x.jour === 'J0' ? 'J0, ' + m.jour_entree + ' mars' : x.jour + ', ' + date(m, x.jour)} : ${x.canal} (${x.type})`).join(' → ') || 'aucun',\n  resultat: m.fin ?? (m.jour_sortie ? `sort le ${m.jour_entree + m.jour_sortie} mars : intervention planifiée` : 'fin à J+14'),\n} }));"
+      },
+      "id": "p2-26",
+      "name": "Journal des messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        490
+      ]
+    }
+  ],
+  "connections": {
+    "Lancer le test": {
+      "main": [
+        [
+          {
+            "node": "Machines à tester",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Machines à tester": {
+      "main": [
+        [
+          {
+            "node": "Critères d’entrée ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critères d’entrée ?": {
+      "main": [
+        [
+          {
+            "node": "Tirage au sort (10 %)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "N’entre pas dans P2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tirage au sort (10 %)": {
+      "main": [
+        [
+          {
+            "node": "Groupe témoin ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groupe témoin ?": {
+      "main": [
+        [
+          {
+            "node": "Email J0 (service), témoin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email J0 (service)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email J0 (service)": {
+      "main": [
+        [
+          {
+            "node": "Attendre 3 jours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attendre 3 jours": {
+      "main": [
+        [
+          {
+            "node": "Commande ou intervention ? (J+3)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commande ou intervention ? (J+3)": {
+      "main": [
+        [
+          {
+            "node": "Sortie avant J+3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email J+3 (marketing)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email J+3 (marketing)": {
+      "main": [
+        [
+          {
+            "node": "Attendre jusqu’à J+7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attendre jusqu’à J+7": {
+      "main": [
+        [
+          {
+            "node": "Commande ou intervention ? (J+7)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commande ou intervention ? (J+7)": {
+      "main": [
+        [
+          {
+            "node": "Sortie avant J+7",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compteur à 95 % ou plus ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compteur à 95 % ou plus ?": {
+      "main": [
+        [
+          {
+            "node": "SMS J+7 + technicien (service)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Appel J+7 (marketing)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMS J+7 + technicien (service)": {
+      "main": [
+        [
+          {
+            "node": "Fin à J+14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email J0 (service), témoin": {
+      "main": [
+        [
+          {
+            "node": "Attendre jusqu’à J+7, témoin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attendre jusqu’à J+7, témoin": {
+      "main": [
+        [
+          {
+            "node": "Compteur à 95 % ou plus ? (témoin)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compteur à 95 % ou plus ? (témoin)": {
+      "main": [
+        [
+          {
+            "node": "SMS J+7 + technicien (service), témoin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aucun message marketing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMS J+7 + technicien (service), témoin": {
+      "main": [
+        [
+          {
+            "node": "Fin à J+14, témoin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fin à J+14": {
+      "main": [
+        [
+          {
+            "node": "Réunir les résultats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sortie avant J+7": {
+      "main": [
+        [
+          {
+            "node": "Réunir les résultats",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Sortie avant J+3": {
+      "main": [
+        [
+          {
+            "node": "Réunir les résultats",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Fin à J+14, témoin": {
+      "main": [
+        [
+          {
+            "node": "Réunir les résultats",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "N’entre pas dans P2": {
+      "main": [
+        [
+          {
+            "node": "Réunir les résultats",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Appel J+7 (marketing)": {
+      "main": [
+        [
+          {
+            "node": "Fin à J+14",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Aucun message marketing": {
+      "main": [
+        [
+          {
+            "node": "Fin à J+14, témoin",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Réunir les résultats": {
+      "main": [
+        [
+          {
+            "node": "Journal des messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
